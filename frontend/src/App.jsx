@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 
+// API base URL: use environment variable in production, empty for dev proxy
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
 function App() {
   const [todos, setTodos] = useState([]);
   const [newTodoTitle, setNewTodoTitle] = useState('');
@@ -15,7 +18,7 @@ function App() {
   const fetchTodos = async () => {
     try {
       setLoading(true);
-      const response = await fetch('/api/todos');
+      const response = await fetch(`${API_BASE}/api/todos`);
       if (!response.ok) throw new Error('Failed to fetch todos');
       const data = await response.json();
       setTodos(data);
@@ -32,7 +35,7 @@ function App() {
     if (!newTodoTitle.trim()) return;
 
     try {
-      const response = await fetch('/api/todos', {
+      const response = await fetch(`${API_BASE}/api/todos`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: newTodoTitle.trim() }),
@@ -48,7 +51,7 @@ function App() {
 
   const toggleTodo = async (id, completed) => {
     try {
-      const response = await fetch(`/api/todos/${id}`, {
+      const response = await fetch(`${API_BASE}/api/todos/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ completed: !completed }),
@@ -65,7 +68,7 @@ function App() {
     if (!window.confirm('Delete this todo?')) return;
 
     try {
-      const response = await fetch(`/api/todos/${id}`, {
+      const response = await fetch(`${API_BASE}/api/todos/${id}`, {
         method: 'DELETE',
       });
       if (!response.ok) throw new Error('Failed to delete todo');
