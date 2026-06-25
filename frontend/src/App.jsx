@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react';
+import * as api from './api';
 import './App.css';
-
-// API base URL: use environment variable in production, empty for dev proxy
-const API_BASE = import.meta.env.VITE_API_URL || '';
 
 function App() {
   const [todos, setTodos] = useState([]);
@@ -12,16 +10,13 @@ function App() {
 
   // Fetch todos on mount
   useEffect(() => {
-    fetchTodos();
+    loadTodos();
   }, []);
 
-  const fetchTodos = async () => {
+  const loadTodos = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${API_BASE}/api/todos`);
-      if (!response.ok) throw new Error('Failed to fetch todos');
-      const data = await response.json();
-      setTodos(data);
+      setTodos(await api.fetchTodos());
       setError(null);
     } catch (err) {
       setError(err.message);
@@ -35,13 +30,7 @@ function App() {
     if (!newTodoTitle.trim()) return;
 
     try {
-      const response = await fetch(`${API_BASE}/api/todos`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: newTodoTitle.trim() }),
-      });
-      if (!response.ok) throw new Error('Failed to add todo');
-      const newTodo = await response.json();
+      const newTodo = await api.createTodo(newTodoTitle.trim());
       setTodos([newTodo, ...todos]);
       setNewTodoTitle('');
     } catch (err) {
@@ -49,29 +38,20 @@ function App() {
     }
   };
 
-  const toggleTodo = async (id, completed) => {
+  const handleToggle = async (id, completed) => {
     try {
-      const response = await fetch(`${API_BASE}/api/todos/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ completed: !completed }),
-      });
-      if (!response.ok) throw new Error('Failed to update todo');
-      const updatedTodo = await response.json();
+      const updatedTodo = await api.toggleTodo(id, !completed);
       setTodos(todos.map(todo => todo.id === id ? updatedTodo : todo));
     } catch (err) {
       alert(`Error: ${err.message}`);
     }
   };
 
-  const deleteTodo = async (id) => {
+  const handleDelete = async (id) => {
     if (!window.confirm('Delete this todo?')) return;
 
     try {
-      const response = await fetch(`${API_BASE}/api/todos/${id}`, {
-        method: 'DELETE',
-      });
-      if (!response.ok) throw new Error('Failed to delete todo');
+      await api.deleteTodo(id);
       setTodos(todos.filter(todo => todo.id !== id));
     } catch (err) {
       alert(`Error: ${err.message}`);
@@ -113,12 +93,12 @@ function App() {
                 <input
                   type="checkbox"
                   checked={todo.completed}
-                  onChange={() => toggleTodo(todo.id, todo.completed)}
+                  onChange={() => handleToggle(todo.id, todo.completed)}
                   className="todo-checkbox"
                 />
                 <span className="todo-title">{todo.title}</span>
                 <button
-                  onClick={() => deleteTodo(todo.id)}
+                  onClick={() => handleDelete(todo.id)}
                   className="delete-button"
                 >
                   Delete
