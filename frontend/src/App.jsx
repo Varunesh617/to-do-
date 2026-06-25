@@ -10,6 +10,20 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const parseErrorResponse = async (response, fallbackMessage) => {
+    try {
+      const body = await response.json();
+      return body.error || fallbackMessage;
+    } catch {
+      return fallbackMessage;
+    }
+  };
+
+  const showError = (message) => {
+    setError(message);
+    setTimeout(() => setError(null), 5000);
+  };
+
   // Fetch todos on mount
   useEffect(() => {
     fetchTodos();
@@ -19,7 +33,10 @@ function App() {
     try {
       setLoading(true);
       const response = await fetch(`${API_BASE}/api/todos`);
-      if (!response.ok) throw new Error('Failed to fetch todos');
+      if (!response.ok) {
+        const message = await parseErrorResponse(response, 'Failed to fetch todos');
+        throw new Error(message);
+      }
       const data = await response.json();
       setTodos(data);
       setError(null);
@@ -40,12 +57,15 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: newTodoTitle.trim() }),
       });
-      if (!response.ok) throw new Error('Failed to add todo');
+      if (!response.ok) {
+        const message = await parseErrorResponse(response, 'Failed to add todo');
+        throw new Error(message);
+      }
       const newTodo = await response.json();
       setTodos([newTodo, ...todos]);
       setNewTodoTitle('');
     } catch (err) {
-      alert(`Error: ${err.message}`);
+      showError(err.message);
     }
   };
 
@@ -56,11 +76,14 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ completed: !completed }),
       });
-      if (!response.ok) throw new Error('Failed to update todo');
+      if (!response.ok) {
+        const message = await parseErrorResponse(response, 'Failed to update todo');
+        throw new Error(message);
+      }
       const updatedTodo = await response.json();
       setTodos(todos.map(todo => todo.id === id ? updatedTodo : todo));
     } catch (err) {
-      alert(`Error: ${err.message}`);
+      showError(err.message);
     }
   };
 
@@ -71,10 +94,13 @@ function App() {
       const response = await fetch(`${API_BASE}/api/todos/${id}`, {
         method: 'DELETE',
       });
-      if (!response.ok) throw new Error('Failed to delete todo');
+      if (!response.ok) {
+        const message = await parseErrorResponse(response, 'Failed to delete todo');
+        throw new Error(message);
+      }
       setTodos(todos.filter(todo => todo.id !== id));
     } catch (err) {
-      alert(`Error: ${err.message}`);
+      showError(err.message);
     }
   };
 
