@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import db from './db.js';
+import { asyncHandler, requireTodo } from './middleware.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -11,61 +12,33 @@ app.use(express.json());
 
 // API Routes
 
-// Get all todos
-app.get('/api/todos', (req, res) => {
-  try {
-    const todos = db.getAllTodos();
-    res.json(todos);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+app.get('/api/todos', asyncHandler((req, res) => {
+  res.json(db.getAllTodos());
+}));
+
+app.post('/api/todos', asyncHandler((req, res) => {
+  const { title } = req.body;
+  if (!title || title.trim() === '') {
+    return res.status(400).json({ error: 'Title is required' });
   }
-});
+  res.status(201).json(db.createTodo(title));
+}));
 
-// Create a new todo
-app.post('/api/todos', (req, res) => {
-  try {
-    const { title } = req.body;
-    if (!title || title.trim() === '') {
-      return res.status(400).json({ error: 'Title is required' });
-    }
-    const newTodo = db.createTodo(title);
-    res.status(201).json(newTodo);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
+app.patch('/api/todos/:id', asyncHandler((req, res) => {
+  const existing = requireTodo(req, res);
+  if (!existing) return;
 
-// Toggle todo completion
-app.patch('/api/todos/:id', (req, res) => {
-  try {
-    const { id } = req.params;
-    const { completed } = req.body;
+  const { completed } = req.body;
+  res.json(db.updateTodo(req.params.id, { completed: Boolean(completed) }));
+}));
 
-    const existing = db.getTodoById(id);
-    if (!existing) {
-      return res.status(404).json({ error: 'Todo not found' });
-    }
+app.delete('/api/todos/:id', asyncHandler((req, res) => {
+  const existing = requireTodo(req, res);
+  if (!existing) return;
 
-    const updated = db.updateTodo(id, { completed: Boolean(completed) });
-    res.json(updated);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Delete a todo
-app.delete('/api/todos/:id', (req, res) => {
-  try {
-    const { id } = req.params;
-    const deleted = db.deleteTodo(id);
-    if (!deleted) {
-      return res.status(404).json({ error: 'Todo not found' });
-    }
-    res.status(204).send();
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
+  db.deleteTodo(req.params.id);
+  res.status(204).send();
+}));
 
 // Start server
 app.listen(PORT, () => {
