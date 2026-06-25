@@ -1,13 +1,27 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import db from './db.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:3000').split(',');
+
 // Middleware
-app.use(cors());
-app.use(express.json());
+app.use(helmet());
+app.use(cors({
+  origin: ALLOWED_ORIGINS,
+  methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+}));
+app.use(express.json({ limit: '16kb' }));
+app.use(rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+}));
 
 // API Routes
 
@@ -17,7 +31,8 @@ app.get('/api/todos', (req, res) => {
     const todos = db.getAllTodos();
     res.json(todos);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('GET /api/todos error:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -25,13 +40,17 @@ app.get('/api/todos', (req, res) => {
 app.post('/api/todos', (req, res) => {
   try {
     const { title } = req.body;
-    if (!title || title.trim() === '') {
+    if (!title || typeof title !== 'string' || title.trim() === '') {
       return res.status(400).json({ error: 'Title is required' });
+    }
+    if (title.trim().length > 500) {
+      return res.status(400).json({ error: 'Title must be 500 characters or fewer' });
     }
     const newTodo = db.createTodo(title);
     res.status(201).json(newTodo);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('POST /api/todos error:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -39,17 +58,20 @@ app.post('/api/todos', (req, res) => {
 app.patch('/api/todos/:id', (req, res) => {
   try {
     const { id } = req.params;
-    const { completed } = req.body;
+    if (typeof req.body.completed === 'undefined') {
+      return res.status(400).json({ error: '"completed" field is required' });
+    }
 
     const existing = db.getTodoById(id);
     if (!existing) {
       return res.status(404).json({ error: 'Todo not found' });
     }
 
-    const updated = db.updateTodo(id, { completed: Boolean(completed) });
+    const updated = db.updateTodo(id, { completed: Boolean(req.body.completed) });
     res.json(updated);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('PATCH /api/todos/:id error:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -63,9 +85,13 @@ app.delete('/api/todos/:id', (req, res) => {
     }
     res.status(204).send();
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('DELETE /api/todos/:id error:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
+
+// Disable fingerprinting
+app.disable('x-powered-by');
 
 // Start server
 app.listen(PORT, () => {
