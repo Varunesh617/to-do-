@@ -13,22 +13,38 @@ class Database {
   }
 
   ensureFile() {
-    if (!fs.existsSync(DB_PATH)) {
-      fs.writeFileSync(DB_PATH, JSON.stringify({ todos: [] }));
+    try {
+      if (!fs.existsSync(DB_PATH)) {
+        fs.writeFileSync(DB_PATH, JSON.stringify({ todos: [] }));
+      }
+    } catch (error) {
+      throw new Error(`Failed to initialize data file at ${DB_PATH}: ${error.message}`);
     }
   }
 
   read() {
     try {
       const content = fs.readFileSync(DB_PATH, 'utf-8');
-      return JSON.parse(content);
+      const data = JSON.parse(content);
+      if (!data || !Array.isArray(data.todos)) {
+        throw new Error('Invalid data format: expected { todos: [] }');
+      }
+      return data;
     } catch (error) {
-      return { todos: [] };
+      if (error.code === 'ENOENT') {
+        this.ensureFile();
+        return { todos: [] };
+      }
+      throw new Error(`Failed to read data file: ${error.message}`);
     }
   }
 
   write(data) {
-    fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+    try {
+      fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+    } catch (error) {
+      throw new Error(`Failed to write data file: ${error.message}`);
+    }
   }
 
   getAllTodos() {

@@ -9,6 +9,14 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
+// Handle malformed JSON in request bodies
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON in request body' });
+  }
+  next(err);
+});
+
 // API Routes
 
 // Get all todos
@@ -41,6 +49,10 @@ app.patch('/api/todos/:id', (req, res) => {
     const { id } = req.params;
     const { completed } = req.body;
 
+    if (completed === undefined) {
+      return res.status(400).json({ error: '"completed" field is required' });
+    }
+
     const existing = db.getTodoById(id);
     if (!existing) {
       return res.status(404).json({ error: 'Todo not found' });
@@ -67,13 +79,40 @@ app.delete('/api/todos/:id', (req, res) => {
   }
 });
 
+// Global error-handling middleware (must be after all routes)
+app.use((err, req, res, _next) => {
+  console.error(`Unhandled error on ${req.method} ${req.path}:`, err);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
 // Start server
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
+});
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Port ${PORT} is already in use`);
+  } else {
+    console.error('Server failed to start:', error.message);
+  }
+  process.exit(1);
 });
 
 // Graceful shutdown
 process.on('SIGINT', () => {
   console.log('\nShutting down server...');
-  process.exit(0);
+  server.close(() => {
+    console.log('Server closed');
+    process.exit(0);
+  });
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason);
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught exception:', error);
+  server.close(() => process.exit(1));
 });
